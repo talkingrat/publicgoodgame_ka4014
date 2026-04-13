@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Public Good Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0f0e17;
+  --surface: #1a1928;
+  --surface2: #222136;
+  --border: rgba(255,255,255,0.08);
+  --text: #fffffe;
+  --muted: #a7a9be;
+  --faint: #4a4a6a;
+  --yellow: #f9c846;
+  --orange: #ff6b35;
+  --green: #2cb67d;
+  --red: #e45858;
+  --blue: #7c6af7;
+  --radius: 12px;
+  --radius-lg: 20px;
+  --font: 'Syne', sans-serif;
+  --mono: 'DM Mono', monospace;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-x: hidden;
+}
+
+/* NOISE TEXTURE */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+}
+
+.shell {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 20px 60px;
+  position: relative;
+  z-index: 1;
+}
+
+/* SCREENS */
+.screen { display: none; }
+.screen.active { display: block; }
+
+/* HEADER */
+.game-header {
+  text-align: center;
+  padding: 32px 0 28px;
+  margin-bottom: 24px;
+}
+.game-tag {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--yellow);
+  margin-bottom: 10px;
+}
+.game-title {
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.game-title span { color: var(--yellow); }
+.game-sub {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+/* CARDS */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  margin-bottom: 14px;
+}
+.card-title {
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  letter-spacing: -0.01em;
+}
+.card-sub { font-size: 12px; color: var(--muted); margin-bottom: 14px; font-family: var(--mono); }
+
+/* STAGE BADGE */
+.stage-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-family: var(--mono);
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+.stage-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--yellow); }
+
+/* PROGRESS DOTS */
+.round-dots {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+.round-dot {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--faint);
+  transition: background 0.3s;
+}
+.round-dot.done { background: var(--yellow); }
+.round-dot.active { background: var(--yellow); opacity: 0.4; }
+
+/* PLAYER TURN INDICATOR */
+.player-turn {
+  background: linear-gradient(135deg, var(--surface2), var(--surface));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px 22px;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.player-avatar {
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.player-label { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+.player-name { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+
+/* TOKEN SELECTOR */
+.token-section { margin: 14px 0; }
+.token-label {
+  font-size: 12px;
+  font-family: var(--mono);
+  color: var(--muted);
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.token-label strong { color: var(--text); font-size: 15px; }
+.token-slider {
+  width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--faint);
+  outline: none;
+  margin-bottom: 12px;
+}
+.token-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: var(--yellow);
+  cursor: pointer;
+  box-shadow: 0 0 0 4px rgba(249,200,70,0.2);
+  transition: box-shadow 0.2s;
+}
+.token-slider::-webkit-slider-thumb:hover { box-shadow: 0 0 0 7px rgba(249,200,70,0.25); }
+
+.token-breakdown {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+.token-box {
+  background: var(--surface2);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  text-align: center;
+  border: 1px solid var(--border);
+}
+.token-val { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+.token-lbl { font-size: 10px; font-family: var(--mono); color: var(--muted); margin-top: 2px; }
+
+/* EXPECTED PAYOFF HINT */
+.payoff-hint {
+  background: var(--surface2);
+  border-radius: var(--radius);
+  border-left: 3px solid var(--blue);
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 12px;
+  font-family: var(--mono);
+  line-height: 1.6;
+}
+.payoff-hint strong { color: var(--blue); }
+
+/* BUTTONS */
+.btn {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  border-radius: var(--radius);
+  padding: 12px 24px;
+  font-size: 14px;
+  font-family: var(--font);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 0.01em;
+}
+.btn:hover { border-color: rgba(255,255,255,0.2); background: var(--surface2); }
+.btn.primary {
+  background: var(--yellow);
+  color: var(--bg);
+  border-color: var(--yellow);
+}
+.btn.primary:hover { opacity: 0.9; transform: translateY(-1px); }
+.btn.danger {
+  background: var(--red);
+  color: #fff;
+  border-color: var(--red);
+}
+.btn.full { width: 100%; text-align: center; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+/* ALERT */
+.alert {
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  font-size: 13px;
+  margin: 10px 0;
+  font-family: var(--mono);
+  line-height: 1.6;
+}
+.alert.info { background: rgba(124,106,247,0.12); border-left: 3px solid var(--blue); color: #a8a0ff; }
+.alert.warn { background: rgba(249,200,70,0.10); border-left: 3px solid var(--yellow); color: var(--yellow); }
+.alert.good { background: rgba(44,182,125,0.12); border-left: 3px solid var(--green); color: #7de8b8; }
+.alert.bad  { background: rgba(228,88,88,0.12);  border-left: 3px solid var(--red);   color: #f0a0a0; }
+
+/* RESULT CARD */
+.result-big {
+  text-align: center;
+  padding: 28px 20px;
+  border-radius: var(--radius-lg);
+  margin: 10px 0;
+  border: 1px solid var(--border);
+}
+.result-val { font-size: 56px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+.result-lbl { font-size: 12px; font-family: var(--mono); color: var(--muted); margin-top: 6px; }
+
+/* SCORE TABLE */
+.score-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.score-row:last-child { border: none; }
+.score-name { display: flex; align-items: center; gap: 8px; }
+.score-pts {
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* FACILITATOR */
+.fac-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.fac-player {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+}
+.fac-player-name { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+.fac-row { display: flex; justify-content: space-between; font-size: 11px; font-family: var(--mono); color: var(--muted); margin-top: 3px; }
+.fac-row span:last-child { color: var(--text); }
+
+/* GROUP PROGRESS BAR */
+.group-bar-wrap {
+  background: var(--surface2);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+.group-bar-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-family: var(--mono);
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.group-bar-track {
+  height: 10px;
+  background: var(--faint);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.group-bar-fill {
+  height: 100%;
+  border-radius: 5px;
+  background: var(--yellow);
+  transition: width 0.6s cubic-bezier(.4,0,.2,1);
+}
+
+/* PASS SCREEN */
+.pass-screen {
+  text-align: center;
+  padding: 48px 20px;
+}
+.pass-icon { font-size: 56px; margin-bottom: 16px; }
+.pass-title { font-size: 26px; font-weight: 800; margin-bottom: 8px; letter-spacing: -0.02em; }
+.pass-sub { font-size: 13px; color: var(--muted); font-family: var(--mono); }
+
+/* RULES SUMMARY */
+.rules-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+.rule-cell {
+  background: var(--surface2);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  text-align: center;
+  border: 1px solid var(--border);
+}
+.rule-val { font-size: 20px; font-weight: 800; margin-bottom: 2px; }
+.rule-lbl { font-size: 10px; font-family: var(--mono); color: var(--muted); }
+
+/* STAGE INTRO */
+.stage-intro {
+  text-align: center;
+  padding: 36px 20px 20px;
+}
+.stage-num {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.stage-title { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 10px; }
+.stage-desc { font-size: 13px; color: var(--muted); line-height: 1.7; max-width: 360px; margin: 0 auto 20px; }
+
+/* LEADER SPEECH */
+.speech-box {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+.speech-box textarea {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: var(--font);
+  font-size: 14px;
+  color: var(--text);
+  resize: none;
+  min-height: 72px;
+  line-height: 1.6;
+}
+
+/* PUNISHMENT */
+.punish-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.punish-row:last-child { border: none; }
+
+/* ANIMATIONS */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.fade-up { animation: fadeUp 0.35s ease forwards; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+.pulse { animation: pulse 1.5s ease-in-out infinite; }
+
+/* FAC PIN */
+.pin-input {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  font-size: 24px;
+  font-family: var(--mono);
+  color: var(--text);
+  text-align: center;
+  letter-spacing: 0.3em;
+  outline: none;
+  margin: 14px 0;
+}
+.pin-input:focus { border-color: var(--yellow); }
+
+/* CHIP */
+.chip {
+  display: inline-block;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-family: var(--mono);
+  color: var(--muted);
+}
+
+/* FINAL LEADERBOARD */
+.lb-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.lb-row:last-child { border: none; }
+.lb-rank { font-size: 22px; font-weight: 800; min-width: 32px; }
+.lb-info { flex: 1; }
+.lb-name { font-size: 15px; font-weight: 700; }
+.lb-detail { font-size: 11px; font-family: var(--mono); color: var(--muted); margin-top: 2px; }
+.lb-score { font-size: 22px; font-weight: 800; font-family: var(--mono); }
+
+input[type=range] { cursor: pointer; }
+.name-input {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 9px 12px;
+  font-size: 14px;
+  font-family: var(--font);
+  color: var(--text);
+  width: 100%;
+  outline: none;
+}
+.name-input:focus { border-color: var(--yellow); }
+select {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  padding: 8px 12px;
+  font-family: var(--font);
+  font-size: 14px;
+  outline: none;
+  width: 100%;
+  margin-top: 6px;
+}
+label { font-size: 12px; font-family: var(--mono); color: var(--muted); display: block; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ══════════════════════════════
+     SCREEN: HOME
+══════════════════════════════ -->
+<div id="s-home" class="screen active">
+  <div class="game-header fade-up">
+    <div class="game-tag">Seminar Activity</div>
+    <div class="game-title">Public <span>Good</span><br>Game</div>
+    <div class="game-sub">Win it or wing it?</div>
+  </div>
+
+  <div class="card fade-up">
+    <div class="card-title">The setup</div>
+    <div class="card-sub">You share a house with 3 flatmates.</div>
+    <div class="rules-grid">
+      <div class="rule-cell"><div class="rule-val" style="color:var(--yellow)">9</div><div class="rule-lbl">Family plan tokens</div></div>
+      <div class="rule-cell"><div class="rule-val" style="color:var(--orange)">6</div><div class="rule-lbl">Individual plan tokens</div></div>
+      <div class="rule-cell"><div class="rule-val" style="color:var(--green)">4</div><div class="rule-lbl">Your tokens per round</div></div>
+    </div>
+    <div class="alert info" style="margin-top:10px">Each token you <strong>keep</strong> earns <strong>+2 pts</strong>. Family plan unlocked = <strong>+8 pts</strong> shared. Contributed tokens are <strong>gone</strong> if the plan fails.</div>
+  </div>
+
+  <div class="card fade-up">
+    <div class="card-title">3 stages · 3 rounds each</div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
+      <div class="score-row"><span>Stage 1</span><span class="chip">No leader · No communication</span></div>
+      <div class="score-row"><span>Stage 2</span><span class="chip">Leader · Transparency</span></div>
+      <div class="score-row"><span>Stage 3</span><span class="chip">Unequal tokens · Leader</span></div>
+    </div>
+  </div>
+
+  <div class="card fade-up">
+    <label>Number of players in your group</label>
+    <div style="display:flex;align-items:center;gap:12px;margin-top:8px">
+      <input type="number" id="num-players" min="2" max="8" value="4"
+        style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;font-size:22px;font-family:var(--mono);font-weight:700;color:var(--yellow);width:90px;outline:none;text-align:center"
+        oninput="updatePlayerCount()">
+      <span style="font-size:13px;color:var(--muted);font-family:var(--mono)">players (2–8)</span>
+    </div>
+    <label>Player names (optional)</label>
+    <div id="name-fields" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
+  </div>
+
+  <div class="btn-row fade-up">
+    <button class="btn primary full" onclick="startGame()">Start game →</button>
+    <button class="btn full" style="font-size:12px;font-family:var(--mono)" onclick="go('s-fac-login')">🔒 Facilitator view</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     SCREEN: STAGE INTRO
+══════════════════════════════ -->
+<div id="s-stage-intro" class="screen">
+  <div class="stage-intro fade-up">
+    <div class="stage-num" id="si-num">Stage 1 of 3</div>
+    <div class="stage-title" id="si-title">Equal Tokens<br>No Leader</div>
+    <div class="stage-desc" id="si-desc"></div>
+  </div>
+  <div class="card fade-up" id="si-rules-card"></div>
+  <div class="btn-row fade-up">
+    <button class="btn primary full" id="si-btn" onclick="beginStage()">Begin Stage →</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     SCREEN: PASS DEVICE
+══════════════════════════════ -->
+<div id="s-pass" class="screen">
+  <div class="pass-screen fade-up">
+    <div class="pass-icon" id="pass-icon">📱</div>
+    <div class="pass-title" id="pass-title">Pass to Player 1</div>
+    <div class="pass-sub" id="pass-sub">Face down, then tap when ready</div>
+    <div style="margin-top:24px">
+      <button class="btn primary" onclick="revealPlayer()">I have the device →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     SCREEN: PLAYER DECISION
+══════════════════════════════ -->
+<div id="s-decision" class="screen">
+  <div class="stage-badge"><div class="stage-dot"></div><span id="d-stage-label">Stage 1 · Round 1</span></div>
+  <div class="round-dots" id="d-round-dots"></div>
+
+  <div class="player-turn fade-up">
+    <div class="player-avatar" id="d-avatar"></div>
+    <div>
+      <div class="player-label">Your turn</div>
+      <div class="player-name" id="d-name">Player 1</div>
+    </div>
+  </div>
+
+  <div class="card fade-up">
+    <div class="card-title">Your budget this round</div>
+    <div class="card-sub" id="d-budget-sub"></div>
+
+    <div class="token-section">
+      <div class="token-label">
+        Contribute to group fund
+        <strong id="d-contrib-val">0 tokens</strong>
+      </div>
+      <input type="range" class="token-slider" id="d-slider" min="0" max="4" value="0" step="1" oninput="updateSlider()">
+      <div class="token-breakdown">
+        <div class="token-box">
+          <div class="token-val" id="d-keep" style="color:var(--green)">4</div>
+          <div class="token-lbl">You keep (+2 pts each)</div>
+        </div>
+        <div class="token-box">
+          <div class="token-val" id="d-give" style="color:var(--orange)">0</div>
+          <div class="token-lbl">To group fund</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="payoff-hint" id="d-hint"></div>
+  </div>
+
+  <div class="card fade-up" id="d-speech-card" style="display:none">
+    <div class="card-title">Leader's message</div>
+    <div class="card-sub" id="d-speech-text" style="color:var(--yellow);font-size:13px"></div>
+  </div>
+
+  <div class="card fade-up" id="d-punish-card" style="display:none">
+    <div class="card-title">Punishment (optional)</div>
+    <div class="card-sub">Spend 1 token to deduct 3 pts from a free-rider. Your token is lost.</div>
+    <div id="d-punish-list"></div>
+  </div>
+
+  <div class="btn-row fade-up">
+    <button class="btn primary full" onclick="lockDecision()">Lock in decision →</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     SCREEN: LEADER SPEECH
+══════════════════════════════ -->
+<div id="s-leader" class="screen">
+  <div class="stage-badge"><div class="stage-dot" style="background:var(--blue)"></div><span id="ls-label">Leader's turn</span></div>
+  <div class="card fade-up">
+    <div class="card-title">You are the leader 👑</div>
+    <div class="card-sub">Review last round's contributions, then give a brief speech to encourage the group.</div>
+    <div id="ls-data"></div>
+  </div>
+  <div class="card fade-up">
+    <div class="card-title">Your speech</div>
+    <div class="speech-box">
+      <textarea id="ls-speech" placeholder="Type your message to the group before the next round…"></textarea>
+    </div>
+  </div>
+  <div class="btn-row fade-up">
+    <button class="btn primary full" onclick="submitSpeech()">Send to group →</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     SCREEN: ROUND RESULT
+══════════════════════════════ -->
+<div id="s-round-result" class="screen">
+  <div class="stage-badge"><div class="stage-dot" style="background:var(--green)"></div><span id="rr-label">Round result</span></div>
+
+  <div class="result-big fade-up" id="rr-panel">
+    <div class="result-val" id="rr-total"></div>
+    <div class="result-lbl">Group tokens contributed</div>
+  </div>
+
+  <div class="card fade-up" id="rr-outcome"></div>
+
+  <div class="group-bar-wrap fade-up">
+    <div class="group-bar-label"><span>Group contribution</span><span id="rr-bar-label">0 / 9</span></div>
+    <div class="group-bar-track"><div class="group-bar-fill" id="rr-bar" style="width:0%"></div></div>
+  </div>
+
+  <div class="alert info fade-up" style="font-family:var(--mono);font-size:12px;margin:0 0 14px">
+    🔒 Individual scores and contributions are revealed at the end of the stage — after all 3 rounds.
+  </div>
+
+  <div class="btn-row fade-up">
+    <button class="btn primary full" id="rr-next-btn" onclick="advanceRound()"></button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     SCREEN: STAGE RESULT
+══════════════════════════════ -->
+<div id="s-stage-result" class="screen">
+  <div class="stage-intro fade-up">
+    <div class="stage-num" id="sr-num">Stage 1 complete</div>
+    <div class="stage-title" id="sr-title">Full<br>Reveal</div>
+  </div>
+
+  <div class="card fade-up">
+    <div class="card-title">Round-by-round contributions</div>
+    <div class="card-sub">Who contributed what — now revealed.</div>
+    <div id="sr-rounds"></div>
+  </div>
+
+  <div class="card fade-up">
+    <div class="card-title">Points earned this stage</div>
+    <div id="sr-pts"></div>
+  </div>
+
+  <div class="card fade-up">
+    <div class="card-title">Overall leaderboard</div>
+    <div id="sr-board"></div>
+  </div>
+
+  <div class="card fade-up">
+    <div class="card-title">Discussion prompt</div>
+    <div class="alert info" id="sr-prompt"></div>
+  </div>
+  <div class="btn-row fade-up">
+    <button class="btn primary full" id="sr-btn" onclick="nextStage()"></button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     SCREEN: FINAL
+══════════════════════════════ -->
+<div id="s-final" class="screen">
+  <div class="game-header fade-up">
+    <div class="game-tag">Game over</div>
+    <div class="game-title">Final<br><span>Leaderboard</span></div>
+  </div>
+  <div class="card fade-up">
+    <div id="final-board"></div>
+  </div>
+
+  <div class="card fade-up" style="border-color:var(--blue)44;background:rgba(124,106,247,0.06)">
+    <div class="card-title" style="color:var(--blue)">🤝 Your group score</div>
+    <div class="card-sub">Share this with your facilitator — it's how groups are compared across the room.</div>
+    <div style="text-align:center;padding:16px 0">
+      <div style="font-size:52px;font-weight:800;font-family:var(--mono);color:var(--blue)" id="final-group-total">0</div>
+      <div style="font-size:11px;font-family:var(--mono);color:var(--muted);margin-top:6px">total group bonus points (sum of all +8s earned)</div>
+    </div>
+    <div style="font-size:11px;font-family:var(--mono);color:var(--faint);text-align:center" id="final-group-breakdown"></div>
+  </div>
+
+  <div class="card fade-up">
+    <div class="card-title">Reflection questions</div>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px">
+      <div class="alert info">1. In Stage 1, why did the group under-contribute? Who free-rode — and did you notice?</div>
+      <div class="alert info">2. Did the leader's speech change behaviour in Stage 2? Why does transparency matter for collective action?</div>
+      <div class="alert info">3. In Stage 3, did low-endowment players contribute proportionally more or less? What does this tell us about burden-sharing in public policy?</div>
+    </div>
+  </div>
+  <div class="btn-row fade-up">
+    <button class="btn full" onclick="resetGame()">Play again</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     SCREEN: FACILITATOR LOGIN
+══════════════════════════════ -->
+<div id="s-fac-login" class="screen">
+  <div class="game-header fade-up">
+    <div class="game-tag">Facilitator</div>
+    <div class="game-title">Host <span>View</span></div>
+  </div>
+  <div class="card fade-up">
+    <div class="card-title">Enter PIN</div>
+    <div class="card-sub">Default PIN: 1234</div>
+    <input type="password" class="pin-input" id="fac-pin" maxlength="4" placeholder="····" oninput="checkPin()">
+    <div id="pin-error" class="alert bad" style="display:none">Wrong PIN. Try again.</div>
+  </div>
+  <div class="btn-row">
+    <button class="btn ghost full" onclick="go('s-home')">← Back</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     SCREEN: FACILITATOR DASHBOARD
+══════════════════════════════ -->
+<div id="s-fac-dash" class="screen">
+  <div class="game-header fade-up">
+    <div class="game-tag">Facilitator Dashboard</div>
+    <div class="game-title">All <span>Contributions</span></div>
+  </div>
+  <div class="card fade-up">
+    <div class="card-title">Current game state</div>
+    <div id="fac-state" class="card-sub"></div>
+  </div>
+  <div id="fac-content" class="fade-up"></div>
+  <div class="btn-row fade-up">
+    <button class="btn full" onclick="go('s-home')" style="font-size:12px;font-family:var(--mono)">← Back to game</button>
+    <button class="btn primary" onclick="refreshFac()">Refresh</button>
+  </div>
+</div>
+
+</div><!-- end .shell -->
+
+<script>
+/* ═══════════════════════════════
+   GAME STATE
+═══════════════════════════════ */
+const FAC_PIN = '1234';
+
+const STAGE_CONFIG = [
+  {
+    title: 'Equal Tokens\nNo Leader',
+    titleHTML: 'Equal Tokens<br>No Leader',
+    desc: 'No communication allowed. Each player secretly decides how much to contribute. Individual contributions are hidden until all decisions are made.',
+    leader: false,
+    unequal: false,
+    punishment: false,
+    discussion: 'In Stage 1, why did the group under-contribute? Who free-rode — and did you notice?',
+    color: 'var(--yellow)'
+  },
+  {
+    title: 'Equal Tokens\nWith Leader',
+    titleHTML: 'Equal Tokens<br>With Leader',
+    desc: 'A rotating leader sees all contributions from the previous round and can address the group before each new round. Players still decide privately.',
+    leader: true,
+    unequal: false,
+    punishment: true,
+    discussion: 'Did knowing who contributed change your behaviour? Why does transparency matter for collective action?',
+    color: 'var(--blue)'
+  },
+  {
+    title: 'Unequal Tokens\nWith Leader',
+    titleHTML: 'Unequal Tokens<br>With Leader',
+    desc: 'Two players receive only 2 tokens per round; two receive 4 tokens. The leader distributes tokens and knows who has how much. Others do not.',
+    leader: true,
+    unequal: true,
+    punishment: true,
+    discussion: 'Did low-endowment players contribute proportionally more or less? What does this tell us about burden-sharing in public policy?',
+    color: 'var(--orange)'
+  }
+];
+
+const PLAYER_COLORS = ['#f9c846','#7c6af7','#2cb67d','#ff6b35','#e45858','#38bdf8','#fb7185','#a3e635'];
+const PLAYER_EMOJIS = ['🦊','🐺','🐻','🦁','🐯','🦊','🐼','🦝'];
+
+let G = {
+  players: [],
+  numPlayers: 4,
+  stage: 0,
+  round: 0,
+  currentPlayer: 0,
+  decisions: [],        // decisions[stage][round][player] = { contrib, punish }
+  roundContribs: [],    // contributions this round (as collected)
+  roundPunish: [],      // punishments this round
+  totalScores: [],      // total pts per player
+  stageScores: [],      // pts per player per stage
+  pendingSpeech: '',
+  leaderIdx: 0,
+  unequal: [],          // tokens assigned this round
+  history: [],          // full game log
+  initialized: false
+};
+
+function initGame(names, num) {
+  G.numPlayers = num;
+  G.players = [];
+  G.totalScores = new Array(num).fill(0);
+  G.groupScores = new Array(num).fill(0);   // sum of +8 family plan bonuses only
+  G.indivScores = new Array(num).fill(0);   // sum of retained-token points only
+  G.stageScores = [];
+  G.decisions = [[],[],[]];
+  G.history = [];
+  G.stage = 0;
+  G.round = 0;
+  G.initialized = true;
+  for (let i = 0; i < num; i++) {
+    G.players.push({
+      name: names[i] || 'Player ' + (i+1),
+      color: PLAYER_COLORS[i],
+      emoji: PLAYER_EMOJIS[i]
+    });
+  }
+}
+
+function playerTokens(playerIdx) {
+  const cfg = STAGE_CONFIG[G.stage];
+  if (cfg.unequal && G.unequal.length > 0) return G.unequal[playerIdx];
+  return 4;
+}
+
+/* ═══════════════════════════════
+   NAVIGATION
+═══════════════════════════════ */
+function go(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(id);
+  el.classList.add('active');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+/* ═══════════════════════════════
+   SETUP
+═══════════════════════════════ */
+function updatePlayerCount() {
+  let n = parseInt(document.getElementById('num-players').value);
+  if (isNaN(n) || n < 2) n = 2;
+  if (n > 8) n = 8;
+  document.getElementById('num-players').value = n;
+  const cont = document.getElementById('name-fields');
+  cont.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.placeholder = 'Player ' + (i+1) + ' name';
+    inp.id = 'pname-' + i;
+    inp.className = 'name-input';
+    cont.appendChild(inp);
+  }
+}
+updatePlayerCount(); // script is at end of body, DOM is ready
+
+function startGame() {
+  const n = parseInt(document.getElementById('num-players').value);
+  const names = [];
+  for (let i = 0; i < n; i++) {
+    names.push(document.getElementById('pname-' + i).value.trim());
+  }
+  initGame(names, n);
+  showStageIntro();
+}
+
+/* ═══════════════════════════════
+   STAGE INTRO
+═══════════════════════════════ */
+function showStageIntro() {
+  const cfg = STAGE_CONFIG[G.stage];
+  G.round = 0;
+  G.currentPlayer = 0;
+  G.roundContribs = [];
+  G.roundPunish = [];
+  G.leaderIdx = G.stage % G.numPlayers;
+
+  // Assign unequal tokens for stage 3
+  if (cfg.unequal) {
+    const idxs = shuffle([...Array(G.numPlayers).keys()]);
+    G.unequal = new Array(G.numPlayers).fill(4);
+    const low = idxs.slice(0, Math.floor(G.numPlayers / 2));
+    low.forEach(i => G.unequal[i] = 2);
+  }
+
+  document.getElementById('si-num').textContent = 'Stage ' + (G.stage+1) + ' of 3';
+  document.getElementById('si-title').innerHTML = cfg.titleHTML;
+  document.getElementById('si-desc').textContent = cfg.desc;
+
+  // Rules card
+  let rulesHTML = '';
+  if (cfg.unequal) {
+    rulesHTML += '<div class="alert warn" style="margin-bottom:10px">⚠️ Token allocations are unequal this stage — but they are <strong>private</strong>. Each player will see only their own allocation when it is their turn.</div>';
+  }
+  if (cfg.leader) {
+    rulesHTML += `<div class="alert info" style="margin-top:10px">Leader this stage: <strong style="color:var(--yellow)">${G.players[G.leaderIdx].name}</strong> — sees all contributions and can address the group each round.</div>`;
+  }
+  if (cfg.punishment) {
+    rulesHTML += `<div class="alert warn" style="margin-top:10px">Punishment available: spend 1 token to deduct 3 pts from any player (Stage 2 & 3).</div>`;
+  }
+  document.getElementById('si-rules-card').innerHTML = rulesHTML || '<div class="alert info">No communication. No leader. Decide privately.</div>';
+
+  go('s-stage-intro');
+}
+
+function beginStage() {
+  startRound();
+}
+
+/* ═══════════════════════════════
+   ROUND FLOW
+═══════════════════════════════ */
+function startRound() {
+  G.currentPlayer = 0;
+  G.roundContribs = new Array(G.numPlayers).fill(null);
+  G.roundPunish = new Array(G.numPlayers).fill(null);
+
+  // Leader speech first (stages 2 & 3, rounds 2 & 3)
+  const cfg = STAGE_CONFIG[G.stage];
+  if (cfg.leader && G.round > 0) {
+    showLeaderSpeech();
+  } else {
+    passToNextPlayer();
+  }
+}
+
+function showLeaderSpeech() {
+  const cfg = STAGE_CONFIG[G.stage];
+  const leader = G.players[G.leaderIdx];
+  document.getElementById('ls-label').textContent = `Stage ${G.stage+1} · Round ${G.round+1} · Leader`;
+
+  // Show last round data (leader only)
+  let dataHTML = '<div class="card-title" style="margin-top:12px;margin-bottom:8px">Last round contributions</div>';
+  const lastRound = G.history.filter(h => h.stage === G.stage && h.round === G.round - 1);
+  if (lastRound.length > 0) {
+    dataHTML += '<div>';
+    lastRound.forEach(h => {
+      const p = G.players[h.playerIdx];
+      const contributed = h.contrib;
+      const alloc = playerTokens(h.playerIdx);
+      const kept = alloc - contributed;
+      dataHTML += `<div class="score-row">
+        <span class="score-name"><span style="color:${p.color}">${p.emoji}</span> ${p.name}</span>
+        <span style="font-family:var(--mono);font-size:12px;display:flex;gap:10px">
+          <span style="color:var(--orange)">gave ${contributed}</span>
+          <span style="color:var(--green)">kept ${kept}</span>
+        </span>
+      </div>`;
+    });
+    dataHTML += '</div>';
+    const total = lastRound.reduce((s,h) => s+h.contrib, 0);
+    const threshold = getThreshold();
+    dataHTML += `<div class="alert ${total >= threshold ? 'good' : 'bad'}" style="margin-top:10px">Group total: ${total} / ${threshold} tokens — ${total >= threshold ? '✅ Family plan unlocked' : '❌ Family plan failed'}</div>`;
+  } else {
+    dataHTML += '<div class="alert info">No data yet — this is the first round.</div>';
+  }
+  // Stage 3 only: show full allocation table so leader knows each player's budget
+  if (cfg.unequal && G.unequal.length > 0) {
+    dataHTML += '<div class="card-title" style="margin-top:16px;margin-bottom:8px">Token allocations (visible to you only)</div>';
+    dataHTML += '<div style="display:flex;flex-direction:column;gap:4px">';
+    G.players.forEach((p, i) => {
+      const t = G.unequal[i];
+      dataHTML += `<div class="score-row">
+        <span class="score-name"><span style="color:${p.color}">${p.emoji}</span> ${p.name}</span>
+        <span class="chip" style="color:${t===2?'var(--orange)':'var(--green)'};border-color:${t===2?'var(--orange)':'var(--green)'}44">${t} tokens/round</span>
+      </div>`;
+    });
+    dataHTML += '</div>';
+    dataHTML += '<div class="alert warn" style="margin-top:8px;font-size:11px">Do not disclose individual allocations in your speech — players do not know each other\'s budgets.</div>';
+  }
+  document.getElementById('ls-data').innerHTML = dataHTML;
+  document.getElementById('ls-speech').value = '';
+
+  // Pass device to leader
+  showPassScreen(G.leaderIdx, 'leader');
+}
+
+function submitSpeech() {
+  G.pendingSpeech = document.getElementById('ls-speech').value.trim();
+  passToNextPlayer();
+}
+
+function passToNextPlayer() {
+  if (G.currentPlayer >= G.numPlayers) {
+    // All players done — go straight to processing, no pass screen needed
+    processRound();
+    return;
+  }
+  showPassScreen(G.currentPlayer, 'player');
+}
+
+function passToProcess() {
+  // Called from a pass screen when all players are done
+  processRound();
+}
+
+function showPassScreen(playerIdx, type) {
+  const p = G.players[playerIdx];
+  if (type === 'leader') {
+    document.getElementById('pass-icon').textContent = '👑';
+    document.getElementById('pass-title').textContent = `Pass to ${p.name}`;
+    document.getElementById('pass-sub').textContent = 'Leader — face down, then tap when ready';
+  } else {
+    document.getElementById('pass-icon').textContent = p.emoji;
+    document.getElementById('pass-title').textContent = `Pass to ${p.name}`;
+    document.getElementById('pass-sub').textContent = 'Face down — tap only when you have the device';
+  }
+  go('s-pass');
+
+  // Store who this pass is for
+  window._passType = type;
+  window._passPlayer = playerIdx;
+}
+
+function revealPlayer() {
+  if (window._passType === 'leader') {
+    go('s-leader');
+  } else {
+    showDecision(window._passPlayer);
+  }
+}
+// Safety: never call showDecision with an out-of-bounds index
+
+function showDecision(playerIdx) {
+  // Guard: if playerIdx is out of bounds, all players have gone — process the round
+  if (playerIdx >= G.numPlayers) {
+    processRound();
+    return;
+  }
+  const p = G.players[playerIdx];
+  const cfg = STAGE_CONFIG[G.stage];
+  const tokens = playerTokens(playerIdx);
+
+  // Avatar
+  const av = document.getElementById('d-avatar');
+  av.textContent = p.emoji;
+  av.style.background = p.color + '22';
+  av.style.color = p.color;
+
+  document.getElementById('d-name').textContent = p.name;
+  document.getElementById('d-stage-label').textContent = `Stage ${G.stage+1} · Round ${G.round+1}`;
+  const cfg2 = STAGE_CONFIG[G.stage];
+  const allocMsg = cfg2.unequal
+    ? `You have ${tokens} tokens this round — your allocation is private, do not show others.`
+    : `You have ${tokens} tokens this round.`;
+  document.getElementById('d-budget-sub').textContent = allocMsg;
+
+  // Round dots
+  const dots = document.getElementById('d-round-dots');
+  dots.innerHTML = '';
+  for (let r = 0; r < 3; r++) {
+    const d = document.createElement('div');
+    d.className = 'round-dot' + (r < G.round ? ' done' : r === G.round ? ' active' : '');
+    dots.appendChild(d);
+  }
+
+  // Slider
+  const slider = document.getElementById('d-slider');
+  slider.max = tokens;
+  slider.value = 0;
+  updateSlider();
+
+  // Speech card
+  const speechCard = document.getElementById('d-speech-card');
+  if (G.pendingSpeech && cfg.leader && G.round > 0) {
+    speechCard.style.display = 'block';
+    document.getElementById('d-speech-text').textContent = `"${G.pendingSpeech}"`;
+  } else {
+    speechCard.style.display = 'none';
+  }
+
+  // Punishment card (stages 2/3, rounds 2+)
+  const punishCard = document.getElementById('d-punish-card');
+  if (cfg.punishment && G.round > 0 && tokens > 0) {
+    punishCard.style.display = 'block';
+    const lastRound = G.history.filter(h => h.stage === G.stage && h.round === G.round - 1 && h.playerIdx !== playerIdx);
+    let pHTML = '';
+    // Shuffle order so position doesn't reveal identity
+    const shuffled = [...lastRound].sort(() => Math.random() - 0.5);
+    let freeRiderCount = 0;
+    shuffled.forEach(h => {
+      if (h.contrib === 0) {
+        freeRiderCount++;
+        const label = 'Free-rider ' + freeRiderCount;
+        pHTML += `<div class="punish-row">
+          <span style="font-family:var(--mono);font-size:13px;color:var(--faint)">${label}</span>
+          <span style="font-family:var(--mono);font-size:11px;color:var(--muted)">contributed 0 last round</span>
+          <label style="display:inline;margin:0"><input type="checkbox" id="punish-${h.playerIdx}" style="margin-left:8px"> -3 pts</label>
+        </div>`;
+      }
+    });
+    document.getElementById('d-punish-list').innerHTML = pHTML || '<div style="font-size:12px;font-family:var(--mono);color:var(--muted);padding:6px 0">No free-riders last round.</div>';
+  } else {
+    punishCard.style.display = 'none';
+  }
+
+  go('s-decision');
+}
+
+function updateSlider() {
+  const slider = document.getElementById('d-slider');
+  const v = parseInt(slider.value);
+  const tokens = playerTokens(G.currentPlayer);
+  const keep = tokens - v;
+
+  document.getElementById('d-contrib-val').textContent = v + ' token' + (v !== 1 ? 's' : '');
+  document.getElementById('d-keep').textContent = keep;
+  document.getElementById('d-give').textContent = v;
+
+  // Payoff hint
+  const threshold = getThreshold();
+  const hint = document.getElementById('d-hint');
+  const kPts = keep * 2;
+  hint.innerHTML = `<strong>If family plan unlocks:</strong> you earn ${kPts} pts (kept tokens) + 8 pts (group bonus) = <strong>${kPts + 8} pts</strong><br><strong>If plan fails:</strong> you earn ${kPts} pts (kept) + 0 = <strong>${kPts} pts</strong> — contributed tokens lost.`;
+}
+
+function lockDecision() {
+  const slider = document.getElementById('d-slider');
+  const contrib = parseInt(slider.value);
+  const playerIdx = G.currentPlayer;
+  const cfg = STAGE_CONFIG[G.stage];
+
+  // Collect punishment selections
+  let punish = [];
+  if (cfg.punishment && G.round > 0) {
+    G.players.forEach((p, i) => {
+      const cb = document.getElementById('punish-' + i);
+      if (cb && cb.checked) punish.push(i);
+    });
+  }
+
+  G.roundContribs[playerIdx] = contrib;
+  G.roundPunish[playerIdx] = punish;
+
+  // Log
+  G.history.push({ stage: G.stage, round: G.round, playerIdx, contrib, punish });
+
+  G.currentPlayer++;
+  passToNextPlayer();
+}
+
+/* ═══════════════════════════════
+   PROCESS ROUND
+═══════════════════════════════ */
+function getThreshold() {
+  // Scale: roughly 2.25 tokens per player, rounded up, minimum 4
+  return Math.max(4, Math.ceil(G.numPlayers * 2.25));
+}
+
+function processRound() {
+  const cfg = STAGE_CONFIG[G.stage];
+  const threshold = getThreshold();
+  const total = G.roundContribs.reduce((s,v) => s + (v||0), 0);
+  const planUnlocked = total >= threshold;
+
+  // Calculate points
+  const pts = new Array(G.numPlayers).fill(0);
+  G.players.forEach((p, i) => {
+    const tokens = playerTokens(i);
+    const contrib = G.roundContribs[i] || 0;
+    const kept = tokens - contrib;
+    pts[i] += kept * 2;
+    if (planUnlocked) pts[i] += 8;
+    // individual fallback
+    if (!planUnlocked && kept >= 6) pts[i] += 6;
+  });
+
+  // Apply punishments
+  G.players.forEach((p, i) => {
+    const punishes = G.roundPunish[i] || [];
+    punishes.forEach(target => {
+      pts[i] -= 2;  // punisher loses 2 (1 token = 2 pts)
+      pts[target] -= 3;
+    });
+  });
+
+  // Update totals
+  pts.forEach((v, i) => {
+    G.totalScores[i] = (G.totalScores[i] || 0) + v;
+  });
+  // Track group vs individual split
+  G.players.forEach((p, i) => {
+    const tokens = playerTokens(i);
+    const contrib = G.roundContribs[i] || 0;
+    const kept = tokens - contrib;
+    G.indivScores[i] = (G.indivScores[i] || 0) + (kept * 2);
+    if (planUnlocked) G.groupScores[i] = (G.groupScores[i] || 0) + 8;
+  });
+
+  // Show round result
+  showRoundResult(total, planUnlocked, pts, threshold);
+}
+
+function showRoundResult(total, unlocked, pts, threshold) {
+  document.getElementById('rr-label').textContent = `Stage ${G.stage+1} · Round ${G.round+1} result`;
+
+  const rrPanel = document.getElementById('rr-panel');
+  rrPanel.style.background = unlocked ? 'rgba(44,182,125,0.08)' : 'rgba(228,88,88,0.08)';
+  rrPanel.style.borderColor = unlocked ? 'var(--green)' : 'var(--red)';
+  document.getElementById('rr-total').style.color = unlocked ? 'var(--green)' : 'var(--red)';
+  document.getElementById('rr-total').textContent = total;
+
+  // Bar
+  const pct = Math.min(100, Math.round(total / threshold * 100));
+  document.getElementById('rr-bar').style.width = pct + '%';
+  document.getElementById('rr-bar').style.background = unlocked ? 'var(--green)' : 'var(--yellow)';
+  document.getElementById('rr-bar-label').textContent = total + ' / ' + threshold;
+
+  // Outcome card — check if any punishments were filed anonymously
+  const anyPunished = G.roundPunish.some(arr => arr && arr.length > 0);
+  let outcomeHTML = unlocked
+    ? `<div class="alert good">✅ Family plan unlocked — all players earn +8 bonus points.</div>`
+    : `<div class="alert bad">❌ Family plan failed. Contributed tokens are lost. Players who kept 6+ tokens receive individual access (+6 pts).</div>`;
+  if (anyPunished) {
+    outcomeHTML += `<div class="alert warn" style="margin-top:6px">⚖️ A compliance report was filed this round. A penalty has been applied — identity of reporter and target remains confidential.</div>`;
+  }
+  document.getElementById('rr-outcome').innerHTML = outcomeHTML;
+
+  // Next button
+  const isLastRound = G.round >= 2;
+  const isLastStage = G.stage >= 2;
+  const btn = document.getElementById('rr-next-btn');
+  if (isLastRound && isLastStage) {
+    btn.textContent = 'See final results →';
+  } else if (isLastRound) {
+    btn.textContent = 'End stage →';
+  } else {
+    btn.textContent = 'Next round →';
+  }
+
+  go('s-round-result');
+}
+
+function advanceRound() {
+  const isLastRound = G.round >= 2;
+  if (isLastRound) {
+    showStageResult();
+  } else {
+    G.round++;
+    startRound();
+  }
+}
+
+/* ═══════════════════════════════
+   STAGE RESULT
+═══════════════════════════════ */
+function revealStagePts(i) {
+  if (window._stagePtsRevealed && window._stagePtsRevealed[i]) return;
+  const pts = window._stagePts ? window._stagePts[i] : 0;
+  const el = document.getElementById('spt-val-' + i);
+  if (el) {
+    el.textContent = (pts >= 0 ? '+' : '') + pts + ' pts this stage';
+    el.style.color = pts >= 0 ? 'var(--green)' : 'var(--red)';
+  }
+  const row = document.getElementById('spt-row-' + i);
+  if (row) row.style.cursor = 'default';
+  if (window._stagePtsRevealed) window._stagePtsRevealed[i] = true;
+}
+
+function showStageResult() {
+  const cfg = STAGE_CONFIG[G.stage];
+  const threshold = getThreshold();
+  document.getElementById('sr-num').textContent = `Stage ${G.stage+1} complete`;
+  document.getElementById('sr-prompt').textContent = cfg.discussion;
+
+  // Round-by-round: group totals only — individual contributions stay private
+  let roundsHTML = '';
+  for (let r = 0; r < 3; r++) {
+    const roundHistory = G.history.filter(h => h.stage === G.stage && h.round === r);
+    if (roundHistory.length === 0) continue;
+    const total = roundHistory.reduce((s,h) => s + h.contrib, 0);
+    const unlocked = total >= threshold;
+    roundsHTML += `<div class="score-row">
+      <span style="font-family:var(--mono);font-size:13px;color:var(--muted)">Round ${r+1}</span>
+      <span style="display:flex;align-items:center;gap:10px">
+        <span style="font-family:var(--mono);font-size:13px">${total} / ${threshold} tokens</span>
+        <span class="chip" style="color:${unlocked?'var(--green)':'var(--red)'};border-color:${unlocked?'var(--green)':'var(--red)'}44">${unlocked?'✅ Unlocked':'❌ Failed'}</span>
+      </span>
+    </div>`;
+  }
+  document.getElementById('sr-rounds').innerHTML = roundsHTML;
+
+  // Points earned this stage
+  const stageHistory = G.history.filter(h => h.stage === G.stage);
+  const stagePts = new Array(G.numPlayers).fill(0);
+  for (let r = 0; r < 3; r++) {
+    const roundHistory = stageHistory.filter(h => h.round === r);
+    if (roundHistory.length === 0) continue;
+    const total = roundHistory.reduce((s,h) => s + h.contrib, 0);
+    const unlocked = total >= threshold;
+    roundHistory.forEach(h => {
+      const tokens = cfg.unequal && G.unequal[h.playerIdx] ? G.unequal[h.playerIdx] : 4;
+      const kept = tokens - h.contrib;
+      stagePts[h.playerIdx] += kept * 2;
+      if (unlocked) stagePts[h.playerIdx] += 8;
+      if (!unlocked && kept >= 6) stagePts[h.playerIdx] += 6;
+    });
+  }
+  // Store stagePts for private lookup — don't render all at once
+  window._stagePts = stagePts;
+  window._stagePtsRevealed = new Array(G.numPlayers).fill(false);
+  let ptsHTML = '<div class="alert warn" style="margin-bottom:12px">Pass the device to each player in turn — tap to reveal your own score privately.</div>';
+  G.players.forEach((p, i) => {
+    ptsHTML += `<div class="score-row" id="spt-row-${i}" style="cursor:pointer" onclick="revealStagePts(${i})">
+      <span class="score-name"><span style="color:${p.color}">${p.emoji}</span> ${p.name}</span>
+      <span id="spt-val-${i}" style="font-family:var(--mono);font-size:13px;color:var(--faint)">tap to reveal →</span>
+    </div>`;
+  });
+  document.getElementById('sr-pts').innerHTML = ptsHTML;
+
+  // Overall leaderboard with group/individual split
+  const medals = ['🥇','🥈','🥉','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣'];
+  const sorted = [...G.players.map((p,i) => ({p,i,s:G.totalScores[i]}))].sort((a,b) => b.s - a.s);
+  let boardHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border)">
+    <span style="font-size:10px;font-family:var(--mono);color:var(--muted)">GROUP SCORE</span>
+    <span style="font-size:10px;font-family:var(--mono);color:var(--muted);text-align:right">INDIVIDUAL SCORE</span>
+  </div>`;
+  sorted.forEach(({p,i,s}, rank) => {
+    boardHTML += `<div class="lb-row">
+      <div class="lb-rank" style="font-size:18px">${medals[rank]||rank+1}</div>
+      <div class="lb-info">
+        <div class="lb-name" style="color:${p.color}">${p.emoji} ${p.name}</div>
+        <div style="display:flex;gap:14px;margin-top:4px">
+          <span style="font-size:11px;font-family:var(--mono);color:var(--blue)">🤝 ${G.groupScores[i]} grp</span>
+          <span style="font-size:11px;font-family:var(--mono);color:var(--yellow)">💰 ${G.indivScores[i]} indiv</span>
+        </div>
+      </div>
+      <div class="lb-score">${s}</div>
+    </div>`;
+  });
+  document.getElementById('sr-board').innerHTML = boardHTML;
+
+  const btn = document.getElementById('sr-btn');
+  btn.textContent = G.stage < 2 ? `Begin Stage ${G.stage+2} →` : 'Final results →';
+
+  go('s-stage-result');
+}
+
+function nextStage() {
+  if (G.stage < 2) {
+    G.stage++;
+    showStageIntro();
+  } else {
+    showFinal();
+  }
+}
+
+/* ═══════════════════════════════
+   FINAL
+═══════════════════════════════ */
+function showFinal() {
+  const sorted = [...G.players.map((p,i) => ({p,i,s:G.totalScores[i]}))].sort((a,b) => b.s - a.s);
+  const medals = ['🥇','🥈','🥉','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣'];
+  const totalGroupScore = G.groupScores.reduce((a,b) => a+b, 0);
+
+  let html = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;padding-bottom:10px;margin-bottom:4px;border-bottom:1px solid var(--border)">
+    <span style="font-size:10px;font-family:var(--mono);color:var(--muted)">GROUP / INDIVIDUAL</span>
+    <span style="font-size:10px;font-family:var(--mono);color:var(--muted);text-align:right">TOTAL</span>
+  </div>`;
+  sorted.forEach(({p,i,s}, rank) => {
+    html += `<div class="lb-row">
+      <div class="lb-rank" style="font-size:18px">${medals[rank]||rank+1}</div>
+      <div class="lb-info">
+        <div class="lb-name" style="color:${p.color}">${p.emoji} ${p.name}</div>
+        <div style="display:flex;gap:12px;margin-top:4px;flex-wrap:wrap">
+          <span style="font-size:11px;font-family:var(--mono);color:var(--blue)">🤝 ${G.groupScores[i]} group</span>
+          <span style="font-size:11px;font-family:var(--mono);color:var(--yellow)">💰 ${G.indivScores[i]} individual</span>
+        </div>
+      </div>
+      <div class="lb-score" style="color:${p.color}">${s}</div>
+    </div>`;
+  });
+  document.getElementById('final-board').innerHTML = html;
+
+  // Cross-group score box
+  document.getElementById('final-group-total').textContent = totalGroupScore;
+  document.getElementById('final-group-breakdown').textContent =
+    G.players.map((p,i) => `${p.name}: ${G.groupScores[i]}`).join(' · ');
+
+  go('s-final');
+}
+
+function resetGame() {
+  G.initialized = false;
+  go('s-home');
+}
+
+/* ═══════════════════════════════
+   FACILITATOR
+═══════════════════════════════ */
+function checkPin() {
+  const v = document.getElementById('fac-pin').value;
+  if (v.length === 4) {
+    if (v === FAC_PIN) {
+      go('s-fac-dash');
+      refreshFac();
+    } else {
+      document.getElementById('pin-error').style.display = 'block';
+      document.getElementById('fac-pin').value = '';
+    }
+  }
+}
+
+function refreshFac() {
+  if (!G.initialized) {
+    document.getElementById('fac-state').textContent = 'Game not started yet.';
+    document.getElementById('fac-content').innerHTML = '';
+    return;
+  }
+
+  document.getElementById('fac-state').textContent = `Stage ${G.stage+1} · Round ${G.round+1} · ${G.players.length} players`;
+
+  // Show all history
+  let html = '';
+  for (let s = 0; s <= G.stage; s++) {
+    const stageHistory = G.history.filter(h => h.stage === s);
+    if (stageHistory.length === 0) continue;
+
+    html += `<div class="card" style="margin-bottom:10px">
+      <div class="card-title">Stage ${s+1}: ${STAGE_CONFIG[s].title.replace('\n',' ')}</div>`;
+
+    for (let r = 0; r < 3; r++) {
+      const roundHistory = stageHistory.filter(h => h.round === r);
+      if (roundHistory.length === 0) continue;
+
+      const total = roundHistory.reduce((sum, h) => sum + h.contrib, 0);
+      const threshold = getThreshold();
+      html += `<div style="margin-top:10px"><div class="chip">Round ${r+1} — Total: ${total}/${threshold}</div></div>`;
+      html += '<div class="fac-grid" style="margin-top:8px">';
+      roundHistory.forEach(h => {
+        const p = G.players[h.playerIdx];
+        const tokens = STAGE_CONFIG[s].unequal && G.unequal[h.playerIdx] ? G.unequal[h.playerIdx] : 4;
+        const kept = tokens - h.contrib;
+        html += `<div class="fac-player" style="border-color:${p.color}33">
+          <div class="fac-player-name" style="color:${p.color}">${p.emoji} ${p.name}</div>
+          <div class="fac-row"><span>Contributed</span><span style="color:var(--orange)">${h.contrib}</span></div>
+          <div class="fac-row"><span>Kept</span><span style="color:var(--green)">${kept}</span></div>
+          ${h.punish && h.punish.length > 0 ? `<div class="fac-row"><span>Punished</span><span style="color:var(--red)">${h.punish.map(pi => G.players[pi].name).join(', ')}</span></div>` : ''}
+        </div>`;
+      });
+      html += '</div>';
+    }
+
+    html += '</div>';
+  }
+
+  html += `<div class="card" style="margin-top:4px"><div class="card-title">Current totals</div>`;
+  G.players.forEach((p, i) => {
+    html += `<div class="score-row">
+      <span class="score-name"><span style="color:${p.color}">${p.emoji}</span> ${p.name}</span>
+      <span class="score-pts">${G.totalScores[i]} pts</span>
+    </div>`;
+  });
+  html += '</div>';
+
+  document.getElementById('fac-content').innerHTML = html;
+}
+
+/* ═══════════════════════════════
+   UTILS
+═══════════════════════════════ */
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+</script>
+</body>
+</html>
